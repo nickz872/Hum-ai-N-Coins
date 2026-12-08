@@ -18,6 +18,9 @@ test("full browser flow: salted DOB login, shared release, transfer, mismatch, s
   const memberContext = await browser.newContext({
     viewport: { width: 360, height: 800 },
   });
+  const health = await adminContext.request.get("/api/health");
+  expect(health.status()).toBe(200);
+  expect((await health.json()).database).toBe("connected");
   const admin = await adminContext.newPage();
   const member = await memberContext.newPage();
   await login(admin, "  Nick   Example  ", "1990-01-01");

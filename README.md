@@ -53,7 +53,7 @@ The sign-in method is intentionally simple: anyone who knows someone's full name
 
 ## Local development
 
-Requires Node.js 22+ and npm. The lockfile is committed.
+Requires Node.js 22+ and npm. Package versions are pinned and the lockfile is committed.
 
 ```sh
 npm ci
@@ -78,6 +78,20 @@ RLS is enabled on every table with no browser policies. Explicit grants also rem
 `release_from_treasury(admin_id, amount)` locks the treasury and all wallets, verifies admin status, checks the total debit, then updates balances and writes activity in one transaction. Registrations acquire the same treasury lock so the recipient count cannot change during a release. `send_units(from_id, to_id, amount)` locks both wallets in UUID order, checks funds, and commits the debit, credit, and activity together. Consistent row order avoids deadlocks between opposing sends and releases. All amounts stay within the original treasury's conserved total; there is no minting RPC.
 
 Server routes derive the actor from a signed HS256 session cookie, never a browser-supplied actor/admin ID. Sessions expire after 7 days and use `httpOnly`, `SameSite=Strict`, and `Secure` in production. DOB input is validated and bcrypt-hashed with a fresh random salt; no plaintext DOB column exists. The stored hash is returned by registration only to the trusted server for comparison; it is excluded from wallet snapshots and responses to the browser. The app does not log request bodies, birthdays, hashes, or provider secrets.
+
+## Production readiness checks
+
+`GET /api/health` returns HTTP 200 only when the session secret is configured and the server can execute the migrated Supabase RPC. It returns HTTP 503 when setup or the database is unavailable. It never creates a wallet, changes balances, or returns credentials, hashes, or wallet data.
+
+After deploying and configuring the three environment variables, run this read-only smoke check:
+
+```sh
+npm run check:production -- https://your-wallet.vercel.app
+```
+
+It checks the wallet page, database readiness, and that `/api/wallet` rejects unsigned requests. A protected deployment requires access through Vercel before this public smoke check can pass. Keep the initial deployment protected until you have created your own first/admin wallet, then open production to your intended members. Preview deployments must use a separate test database; production service-role credentials belong only in the Production environment.
+
+If Vercel cannot find the repository, open GitHub's installed-app settings and allow the Vercel app to access `nickz872/Hum-ai-N-Coins`. Then connect that repository from the Vercel project's **Settings → Git**. Link-only project creation does not activate Git deployments by itself.
 
 ## Verification
 
