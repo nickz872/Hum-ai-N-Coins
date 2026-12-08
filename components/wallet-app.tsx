@@ -106,6 +106,16 @@ function InlineError({ message, id }: { message: string; id?: string }) {
     </p>
   ) : null;
 }
+function Toast({ message }: { message: string }) {
+  return message ? (
+    <div role="status" className="toast">
+      <span>
+        <Check size={18} aria-hidden="true" />
+      </span>
+      {message}
+    </div>
+  ) : null;
+}
 function Avatar({ wallet, size = "" }: { wallet: Wallet; size?: string }) {
   return (
     <span
@@ -272,6 +282,7 @@ export default function WalletApp() {
       if (seq === sequence.current) {
         setSnapshot(data);
         setRefreshError("");
+        return true;
       }
     } catch (e) {
       if (seq === sequence.current) {
@@ -283,6 +294,7 @@ export default function WalletApp() {
     } finally {
       if (seq === sequence.current) setLoading(false);
     }
+    return false;
   }, []);
   // refresh updates state only after awaiting a network request.
   useEffect(() => {
@@ -313,6 +325,9 @@ export default function WalletApp() {
     setToast(message);
     await refresh();
   }
+  async function afterLogin() {
+    if (await refresh()) setToast("Wallet opened.");
+  }
   async function logout() {
     setLoggingOut(true);
     setLogoutError("");
@@ -321,6 +336,7 @@ export default function WalletApp() {
       ++sequence.current;
       setSnapshot(null);
       setRefreshError("");
+      setToast("Signed out.");
     } catch (e) {
       setLogoutError((e as Error).message);
     } finally {
@@ -337,7 +353,13 @@ export default function WalletApp() {
         <p>Getting your wallet ready.</p>
       </main>
     );
-  if (!snapshot) return <Login onLogin={refresh} initialError={refreshError} />;
+  if (!snapshot)
+    return (
+      <>
+        <Login onLogin={afterLogin} initialError={refreshError} />
+        <Toast message={toast} />
+      </>
+    );
   const me = snapshot.wallets.find((w) => w.id === snapshot.me);
   if (!me)
     return (
@@ -597,14 +619,7 @@ export default function WalletApp() {
           </footer>
         </main>
       </div>
-      {toast && (
-        <div role="status" className="toast">
-          <span>
-            <Check size={18} />
-          </span>
-          {toast}
-        </div>
-      )}
+      <Toast message={toast} />
     </div>
   );
 }

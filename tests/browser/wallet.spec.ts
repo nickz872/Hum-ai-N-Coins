@@ -4,6 +4,7 @@ import { DISCLAIMER } from "../../lib/units";
 
 async function login(page: Page, name: string, dob: string) {
   await page.goto("/");
+  await expect(page.getByText(DISCLAIMER, { exact: true })).toBeVisible();
   await page.getByLabel("Full name", { exact: true }).fill(name);
   await page.getByLabel("Date of birth", { exact: true }).fill(dob);
   await page.getByRole("button", { name: "Enter wallet" }).click();
@@ -27,6 +28,7 @@ test("full browser flow: salted DOB login, shared release, transfer, mismatch, s
   await expect(
     admin.getByText("Humanitarian Treasury", { exact: true }),
   ).toBeVisible();
+  await expect(admin.getByRole("status")).toHaveText("Wallet opened.");
   await expect(
     admin.getByText("39,000,000,000,000,000,000,005", { exact: true }),
   ).toBeVisible();
@@ -41,10 +43,10 @@ test("full browser flow: salted DOB login, shared release, transfer, mismatch, s
   await expect(
     member.getByRole("heading", { name: "Release from the Treasury" }),
   ).toHaveCount(0);
-  await admin.reload();
   await admin.getByRole("button", { name: "100", exact: true }).click();
   await expect(admin.locator("#release-preview")).toContainText(
     "Each of 2 wallets gets 100 units.",
+    { timeout: 12_000 },
   );
   await admin.getByRole("button", { name: "Release to everyone" }).click();
   await expect(admin.getByRole("status")).toContainText("Units released");
@@ -54,8 +56,9 @@ test("full browser flow: salted DOB login, shared release, transfer, mismatch, s
   await admin.getByLabel("How many play units?").fill("25");
   await admin.getByRole("button", { name: "Send units", exact: true }).click();
   await expect(admin.locator(".personal-number")).toHaveText("75");
-  await member.reload();
-  await expect(member.locator(".personal-number")).toHaveText("125");
+  await expect(member.locator(".personal-number")).toHaveText("125", {
+    timeout: 12_000,
+  });
   await expect(member.getByText(DISCLAIMER)).toBeVisible();
   // A forged actor_id from the browser is ignored; identity comes only from the signed cookie.
   const denied = await memberContext.request.post("/api/release", {
@@ -81,6 +84,7 @@ test("full browser flow: salted DOB login, shared release, transfer, mismatch, s
   );
   await admin.getByRole("button", { name: "Sign out" }).click();
   await expect(admin.getByLabel("Full name", { exact: true })).toBeVisible();
+  await expect(admin.getByRole("status")).toHaveText("Signed out.");
   await login(admin, "NICK EXAMPLE", "2000-01-01");
   await expect(admin.locator("#login-error")).toHaveText(
     "That name is already registered with a different date of birth.",
